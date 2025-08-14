@@ -1,0 +1,171 @@
+import os
+import time
+import random
+import msvcrt
+
+# Game settings
+BOARD_WIDTH = 10
+BOARD_HEIGHT = 20
+TICK_SPEED = 0.3  # seconds per tick
+
+# Shapes: (rotation states)
+SHAPES = {
+    'I': [["####"],
+          ["#",
+           "#",
+           "#",
+           "#"]],
+    'O': [["##",
+           "##"]],
+    'T': [["###",
+           " # "],
+          ["# ",
+           "##",
+           "# "],
+          [" # ",
+           "###"],
+          [" #",
+           "##",
+           " #"]],
+    'S': [[" ##",
+           "## "],
+          ["# ",
+           "##",
+           " #"]],
+    'Z': [["## ",
+           " ##"],
+          [" #",
+           "##",
+           "# "]],
+    'J': [["#  ",
+           "###"],
+          ["##",
+           "# ",
+           "# "],
+          ["###",
+           "  #"],
+          [" #",
+           " #",
+           "##"]],
+    'L': [["  #",
+           "###"],
+          ["# ",
+           "# ",
+           "##"],
+          ["###",
+           "#  "],
+          ["##",
+           " #",
+           " #"]]
+}
+
+# Helper functions
+def new_board():
+    return [[" "] * BOARD_WIDTH for _ in range(BOARD_HEIGHT)]
+
+def print_board(board, piece=None, offset=(0, 0)):
+    os.system("cls")  # clear console on Windows
+    temp_board = [row[:] for row in board]
+    if piece:
+        px, py = offset
+        for y, row in enumerate(piece):
+            for x, cell in enumerate(row):
+                if cell == "#":
+                    if 0 <= py + y < BOARD_HEIGHT and 0 <= px + x < BOARD_WIDTH:
+                        temp_board[py + y][px + x] = "#"
+    print("+" + "-" * BOARD_WIDTH + "+")
+    for row in temp_board:
+        print("|" + "".join(row) + "|")
+    print("+" + "-" * BOARD_WIDTH + "+")
+
+def piece_fits(board, piece, offset):
+    px, py = offset
+    for y, row in enumerate(piece):
+        for x, cell in enumerate(row):
+            if cell == "#":
+                if (px + x < 0 or px + x >= BOARD_WIDTH or
+                    py + y >= BOARD_HEIGHT or
+                    (py + y >= 0 and board[py + y][px + x] == "#")):
+                    return False
+    return True
+
+def merge_piece(board, piece, offset):
+    px, py = offset
+    for y, row in enumerate(piece):
+        for x, cell in enumerate(row):
+            if cell == "#":
+                board[py + y][px + x] = "#"
+
+def clear_lines(board):
+    cleared = 0
+    new_board_data = []
+    for row in board:
+        if all(cell == "#" for cell in row):
+            cleared += 1
+        else:
+            new_board_data.append(row)
+    while len(new_board_data) < BOARD_HEIGHT:
+        new_board_data.insert(0, [" "] * BOARD_WIDTH)
+    return new_board_data, cleared
+
+# Game loop
+def tetris():
+    board = new_board()
+    score = 0
+
+    current_shape = random.choice(list(SHAPES.keys()))
+    rotation = 0
+    piece = SHAPES[current_shape][rotation]
+    px = BOARD_WIDTH // 2 - len(piece[0]) // 2
+    py = 0
+
+    drop_timer = time.time()
+
+    while True:
+        # User input
+        if msvcrt.kbhit():
+            key = msvcrt.getch().decode("utf-8").lower()
+            if key == "a":  # move left
+                if piece_fits(board, piece, (px - 1, py)):
+                    px -= 1
+            elif key == "d":  # move right
+                if piece_fits(board, piece, (px + 1, py)):
+                    px += 1
+            elif key == "s":  # move down faster
+                if piece_fits(board, piece, (px, py + 1)):
+                    py += 1
+            elif key == "w":  # rotate
+                new_rot = (rotation + 1) % len(SHAPES[current_shape])
+                new_piece = SHAPES[current_shape][new_rot]
+                if piece_fits(board, new_piece, (px, py)):
+                    rotation = new_rot
+                    piece = new_piece
+            elif key == "q":  # quit
+                break
+
+        # Gravity
+        if time.time() - drop_timer >= TICK_SPEED:
+            drop_timer = time.time()
+            if piece_fits(board, piece, (px, py + 1)):
+                py += 1
+            else:
+                merge_piece(board, piece, (px, py))
+                board, cleared = clear_lines(board)
+                score += cleared * 100
+                # New piece
+                current_shape = random.choice(list(SHAPES.keys()))
+                rotation = 0
+                piece = SHAPES[current_shape][rotation]
+                px = BOARD_WIDTH // 2 - len(piece[0]) // 2
+                py = 0
+                if not piece_fits(board, piece, (px, py)):
+                    os.system("cls")
+                    print("Game Over! Final score:", score)
+                    break
+
+        # Draw
+        print_board(board, piece, (px, py))
+        print("Score:", score)
+
+if __name__ == "__main__":
+    tetris()
